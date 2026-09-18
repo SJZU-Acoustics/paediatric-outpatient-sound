@@ -1,0 +1,1 @@
+Download `p23_paediatric_sound_data.xlsx` from [Zenodo](https://doi.org/10.5281/zenodo.22837948) and place it here. Run `Rscript run_all.R` from the repository root. The data are licensed under CC BY 4.0.

@@ -1,0 +1,21 @@
+source(file.path(Sys.getenv("P23_RELEASE"), "code/helpers.R"))
+suppressPackageStartupMessages(library(patchwork))
+a<-new_analysis('analysis_13_spatial_priority_profiles')
+summarise_zones<-function(ac,ear='mean_ears',median_summary=FALSE){
+ ac%>%group_by(zone_no,zone)%>%summarise(LAeq=if(median_summary)median(.data[[paste0('LAeq_',ear)]])else 10*log10(mean(10^(.data[[paste0('LAeq_',ear)]]/10))),background=if(median_summary)median(.data[[paste0('L95_',ear)]])else mean(.data[[paste0('L95_',ear)]]),fluctuation=if(median_summary)median(.data[[paste0('L5_',ear)]]-.data[[paste0('L95_',ear)]])else mean(.data[[paste0('L5_',ear)]]-.data[[paste0('L95_',ear)]]),sharpness=mean(.data[[paste0('S_',ear)]]),roughness=mean(.data[[paste0('R_',ear)]]),fluctuation_strength=mean(.data[[paste0('F_',ear)]]),.groups='drop')%>%mutate(level_rank=rank(-LAeq,ties.method='min'),fluctuation_rank=rank(-fluctuation,ties.method='min'),rank_shift=level_rank-fluctuation_rank)
+}
+pareto<-function(z)vapply(seq_len(nrow(z)),function(i)!any((z$LAeq>=z$LAeq[i]&z$fluctuation>=z$fluctuation[i])&(z$LAeq>z$LAeq[i]|z$fluctuation>z$fluctuation[i])),logical(1))
+z<-summarise_zones(acoustic);z$pareto_level_fluctuation<-pareto(z)
+features<-c('LAeq','background','fluctuation','sharpness','roughness','fluctuation_strength')
+z$profile_cluster<-cutree(hclust(dist(scale(z[features])),method='ward.D2'),k=3)
+save_table(z,a,'zone_priority_profiles')
+variants<-list(primary=z,left=summarise_zones(acoustic,'L'),right=summarise_zones(acoustic,'R'),medians=summarise_zones(acoustic,median_summary=TRUE))
+for(i in 1:8)variants[[paste0('omit_position_',i)]]<-summarise_zones(filter(acoustic,recording_no!=i))
+clusterings<-lapply(variants,function(v)cutree(hclust(dist(scale(v[features])),method='ward.D2'),k=3))
+co_membership<-Reduce('+',lapply(clusterings,function(v)outer(v,v,'==')))/length(clusterings)
+save_table(data.frame(zone=z$zone,co_membership,check.names=FALSE),a,'cluster_co_membership_stability')
+stability<-bind_rows(lapply(names(variants),function(nm){v<-variants[[nm]];v$pareto_level_fluctuation<-pareto(v);v$variant<-nm;v}))
+save_table(stability,a,'priority_stability_variants')
+stable<-stability%>%group_by(zone_no,zone)%>%summarise(variants=n(),level_rank_min=min(level_rank),level_rank_max=max(level_rank),fluctuation_rank_min=min(fluctuation_rank),fluctuation_rank_max=max(fluctuation_rank),frontier_count=sum(pareto_level_fluctuation),.groups='drop');save_table(stable,a,'priority_rank_stability')
+agreement<-bind_rows(lapply(names(variants),function(nm){v<-variants[[nm]];tibble(variant=nm,level_fluctuation_rank_rho=cor(v$level_rank,v$fluctuation_rank,method='spearman'),level_background_rho=cor(v$LAeq,v$background,method='spearman'))}));save_table(agreement,a,'priority_rank_agreement')
+# Short zone labels avoid forcing functional group membership into the clustering.
