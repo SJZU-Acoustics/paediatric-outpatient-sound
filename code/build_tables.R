@@ -50,10 +50,10 @@ t1 <- c(sub_head("Hospital (province)", 3),
         rr("\\quad Age 20--30 / $<$20 years", pct(sum(h$age == 1), nrow(h)), pct(sum(cg$age == 1), nrow(cg))),
         rr("\\quad Age 31--40 / 20--39 years", pct(sum(h$age == 2), nrow(h)), pct(sum(cg$age == 2), nrow(cg))),
         rr("\\quad Age 41--50 / 40--59 years", pct(sum(h$age == 3), nrow(h)), pct(sum(cg$age == 3), nrow(cg))),
-        rr("\\quad Age $\\geq$51 / $\\geq$60 years", pct(sum(h$age >= 4), nrow(h)), pct(sum(cg$age == 4), nrow(cg))),
+        rr("\\quad Age $\\geq$51 / $>$60 years", pct(sum(h$age >= 4), nrow(h)), pct(sum(cg$age == 4), nrow(cg))),
         rr("\\quad Physicians / nurses", paste0(sum(h$occupation == 1), " / ", sum(h$occupation == 2)), "--"),
         rr("\\quad Tenure $\\leq$10 years", pct(sum(h$tenure <= 2), nrow(h)), "--"),
-        rr("\\quad Stay in the department $<$2 h", "--", pct(sum(cg$length_of_stay <= 2), nrow(cg))),
+        rr("\\quad Time in hospital: $<$1 h or 1--2 h", "--", pct(sum(cg$length_of_stay <= 2), nrow(cg))),
         rr("\\quad Repeat visit", "--", pct(sum(cg$visit_frequency > 1), nrow(cg))),
         mid, sub_head("Analysis samples, $n$", 3),
         rr("\\quad Within-role models (hospital strata with $\\geq$10 respondents)", sum(large$group == "HCW"), sum(large$group == "Caregiver")),
@@ -88,7 +88,7 @@ frag(t2, row("Source family", "Waiting area", "Consultation room", "Infusion are
 # Table 3 (main) — encounter and occupational screen (A08, ten tests)
 # =============================================================================
 e8 <- OUTC("analysis_08_encounter_demographics", "encounter_demographic_slopes.csv")
-TERM_TEX <- c(age = "Age category (per step)", length_of_stay = "Stay in the department (per step)",
+TERM_TEX <- c(age = "Age category (per step)", length_of_stay = "Time in hospital (per step)",
               return_visit = "Repeat visit (vs first visit)", occupation2 = "Nurse (vs physician)", tenure = "Tenure category (per step)")
 stopifnot(nrow(e8) == 10)
 t3 <- unlist(lapply(c("Caregiver", "HCW"), function(g) c(
