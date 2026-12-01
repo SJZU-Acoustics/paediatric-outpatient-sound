@@ -9,6 +9,7 @@ P23_EXPL <- explore
 WL <- file.path(P23_ROOT, "output")
 FIG <- file.path(WL, "figures"); TAB <- file.path(WL, "tables"); OUTP <- file.path(Sys.getenv("P23_WORKDIR"), "display")
 SITAB <- file.path(TAB, "si")
+ASSETS <- file.path(P23_ROOT, "code", "assets")   # fixed inputs of the display code (base plan of Fig. 1)
 for (d in c(FIG, TAB, SITAB, OUTP)) dir.create(d, showWarnings = FALSE, recursive = TRUE)
 OUTC <- function(a, f) readr::read_csv(file.path(P23_EXPL, a, "outcome", f),
                                        show_col_types = FALSE, guess_max = 5000)

@@ -1,12 +1,14 @@
 item,output_file
-Figure 1,output/figures/fig1_sources.png
-Figure 2,output/figures/fig2_families.png
-Figure 3,output/figures/fig3_spaces.png
-Figure 4,output/figures/fig4_acoustics.png
-Figure 5,output/figures/fig5_responses.png
+Figure 1,output/figures/fig1_plan.png
+Figure 2,output/figures/fig2_sources.png
+Figure 3,output/figures/fig3_families.png
+Figure 4,output/figures/fig4_spaces.png
+Figure 5,output/figures/fig5_acoustics.png
+Figure 6,output/figures/fig6_responses.png
 Table 1,output/tables/tab1_sample.tex
-Table 2,output/tables/tab2_source_space.tex
-Table 3,output/tables/tab3_encounter.tex
+Table 2,output/tables/tab2_analysis_overview.tex
+Table 3,output/tables/tab3_source_space.tex
+Table 4,output/tables/tab4_encounter.tex
 Table S1,output/tables/si/si_sources.tex
 Table S2,output/tables/si/si_item_wording.tex
 Table S3,output/tables/si/si_reliability.tex
@@ -25,7 +27,7 @@ Table S15,output/tables/si/si_zone_model.tex
 Table S16,output/tables/si/si_hospital_zone.tex
 Table S17,output/tables/si/si_occupation_zone.tex
 Table S18,output/tables/si/si_source_zone.tex
-Table S19,output/tables/si/si_rank_stability.tex
+Table S19,output/tables/si/si_common_window.tex
 Table S20,output/tables/si/si_acoustic_pca.tex
 Table S21,output/tables/si/si_exceedance.tex
 Table S22,output/tables/si/si_perceived_measured.tex

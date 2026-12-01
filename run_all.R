@@ -15,11 +15,13 @@ main <- function() {
   if(remove_work) on.exit(unlink(work,recursive=TRUE),add=TRUE)
   Sys.setenv(P23_RELEASE=root,P23_WORKDIR=normalizePath(work))
   dir.create(file.path(work,'data'),showWarnings=FALSE)
-  for(sheet in c('Respondents','Acoustics')) {
+  sheets <- list(Respondents=c('respondents_analysis.csv',219L),Acoustics=c('acoustic_recordings_analysis.csv',88L),
+                 Acoustic_windows=c('acoustic_windows.csv',448L))
+  if(!all(names(sheets) %in% readxl::excel_sheets(book))) stop('The workbook must be version 2 of the Zenodo record, which includes the Acoustic_windows sheet.')
+  for(sheet in names(sheets)) {
     d <- readxl::read_excel(book,sheet=sheet,col_types='text',.name_repair='minimal')
-    stopifnot(nrow(d)==if(sheet=='Respondents')219L else 88L)
-    target <- if(sheet=='Respondents')'respondents_analysis.csv' else 'acoustic_recordings_analysis.csv'
-    readr::write_csv(d,file.path(work,'data',target),na='')
+    stopifnot(nrow(d)==as.integer(sheets[[sheet]][2]))
+    readr::write_csv(d,file.path(work,'data',sheets[[sheet]][1]),na='')
   }
   modules <- readLines('code/modules.txt')
   scripts <- c(file.path('code',modules),'code/build_figures.R','code/build_tables.R')
@@ -33,8 +35,8 @@ main <- function() {
       stop('Failed: ',script)
     }
   }
-  stopifnot(length(list.files('output/figures',pattern='[.]png$'))==5L,
-            length(list.files('output/tables',pattern='[.]tex$',recursive=TRUE))==32L)
-  message('Complete: five figures, three main tables and 29 supplementary tables in output/.')
+  stopifnot(length(list.files('output/figures',pattern='[.]png$'))==6L,
+            length(list.files('output/tables',pattern='[.]tex$',recursive=TRUE))==33L)
+  message('Complete: six figures, four main tables and 29 supplementary tables in output/.')
 }
 main()

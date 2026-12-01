@@ -2,12 +2,14 @@
 # Project 23 — writing package: LaTeX table fragments (stage 3)
 # Each fragment is a bare booktabs tabular; captions and table environments live
 # in main/main.tex and supplementary/supplementary_information.tex.
-# Sources: the frozen stage-1 tables (T1) and the stage-2 outcome CSVs (A02-A17).
+# Sources: the frozen stage-1 tables (T1, T2) and the outcome CSVs (A02-A17, A19, A20).
 # =============================================================================
 source(file.path(Sys.getenv("P23_RELEASE"), "code/style.R"))
 
 fnum <- function(x, d = 2) ifelse(is.na(x), "--", sub("^-", "$-$", sprintf(paste0("%.", d, "f"), x)))
 fp <- function(p) ifelse(is.na(p), "--", ifelse(p < 0.001, "$<$0.001", sprintf("%.3f", p)))
+fpeq <- function(p) ifelse(p < 0.001, "$p < 0.001$", paste0("$p$ = ", sprintf("%.3f", p)))   # p statement inside running text
+fpperm <- function(p) sprintf("%.3f", p)   # permutation p: the smallest attainable value, 1/(B + 1), prints as 0.001
 fci <- function(lo, hi, d = 2) paste0(fnum(lo, d), ", ", fnum(hi, d))
 eci <- function(b, lo, hi, d = 2) paste0(fnum(b, d), " (", fci(lo, hi, d), ")")
 pct <- function(n, N, d = 1) paste0(n, " (", sprintf(paste0("%.", d, "f"), 100 * n / N), ")")
@@ -53,18 +55,64 @@ t1 <- c(sub_head("Hospital (province)", 3),
         rr("\\quad Age $\\geq$51 / $>$60 years", pct(sum(h$age >= 4), nrow(h)), pct(sum(cg$age == 4), nrow(cg))),
         rr("\\quad Physicians / nurses", paste0(sum(h$occupation == 1), " / ", sum(h$occupation == 2)), "--"),
         rr("\\quad Tenure $\\leq$10 years", pct(sum(h$tenure <= 2), nrow(h)), "--"),
-        rr("\\quad Time in hospital: $<$1 h or 1--2 h", "--", pct(sum(cg$length_of_stay <= 2), nrow(cg))),
+        rr("\\quad Stay: $<$1 h or 1--2 h", "--", pct(sum(cg$length_of_stay <= 2), nrow(cg))),
         rr("\\quad Repeat visit", "--", pct(sum(cg$visit_frequency > 1), nrow(cg))),
         mid, sub_head("Analysis samples, $n$", 3),
         rr("\\quad Within-role models (hospital strata with $\\geq$10 respondents)", sum(large$group == "HCW"), sum(large$group == "Caregiver")),
         rr("\\quad Matched role comparison (Chaoyang and Linyi TCM)", sum(matched$group == "HCW"), sum(matched$group == "Caregiver")),
-        rr("\\quad All four overlapping hospitals (sensitivity)", sum(overlap$group == "HCW"), sum(overlap$group == "Caregiver")),
+        rr("\\quad Four hospitals with both roles (sensitivity)", sum(overlap$group == "HCW"), sum(overlap$group == "Caregiver")),
         rr("\\quad Measured hospital (Chaoyang)", sum(h$hospital == HOSP_ORDER[1]), sum(cg$hospital == HOSP_ORDER[1])))
 stopifnot(sum(large$group == "HCW") == 87, sum(large$group == "Caregiver") == 121, nrow(matched) == 182, nrow(overlap) == 193)
 frag(t1, row("", "Staff", "Caregivers"), "lcc", "tab1_sample.tex")
 
 # =============================================================================
-# Table 2 (main) — source-family by space associations (A14 primary model)
+# Table 2 (main) — analysis overview by research question (counts from the frozen data)
+# =============================================================================
+nS <- function(d) sum(d$group == "HCW"); nC <- function(d) sum(d$group == "Caregiver")
+chao <- filter(dat, hospital == HOSP_ORDER[1])
+stopifnot(nS(dat) == 91, nC(dat) == 128, nS(matched) == 61, nC(matched) == 121, nS(large) == 87, nC(large) == 121,
+          nS(chao) == 40, nC(chao) == 87, sum(large$group == "HCW" & large$occupation == 1) == 34,
+          sum(large$group == "HCW" & large$occupation == 2) == 53,
+          setequal(unique(matched$hospital), HOSP_ORDER[1:2]),
+          setequal(unique(large$hospital[large$group == "HCW"]), HOSP_ORDER[1:3]),
+          setequal(unique(large$hospital[large$group == "Caregiver"]), HOSP_ORDER[1:2]))
+H_ALL <- "All five"; H_M <- "Chaoyang, Linyi TCM"; H_S <- "Chaoyang, Linyi TCM, Linyi People's"
+ov <- function(rq, what, hosp, samp, how, disp) rr(rq, what, hosp, samp, how, disp)
+t2 <- c(
+  ov("RQ1", "Source annoyance by role", H_ALL, paste0(nS(dat), " staff, ", nC(dat), " caregivers"),
+     "Mean ratings with 95\\% confidence intervals", "Fig.~2a"),
+  ov("", "Staff--caregiver differences in absolute and relative source ratings", H_M,
+     paste0(nS(matched), " staff, ", nC(matched), " caregivers (matched sample, ", nrow(matched), ")"),
+     "Linear models adjusted for hospital and gender; permutation test of the ten relative ratings together", "Fig.~2b, c; Tables~S6--S9"),
+  ov("", "Contribution of each source to perceived noise and overall annoyance", paste0("Staff: ", H_S, ". Caregivers: ", H_M),
+     paste0(nS(large), " staff, ", nC(large), " caregivers (within-role samples)"),
+     "Variance decomposition with bootstrap intervals; cross-validated prediction", "Fig.~3; Tables~S10--S13"),
+  ov("", "Nurse--physician differences in relative source ratings", H_S,
+     paste0(sum(large$group == "HCW" & large$occupation == 1), " physicians, ", sum(large$group == "HCW" & large$occupation == 2), " nurses"),
+     "Linear models adjusted for hospital, gender and tenure; joint permutation test", "Table~S14"),
+  mid,
+  ov("RQ2", "Noise ratings of three spaces by role", H_M, paste0("Matched sample, ", nrow(matched)),
+     "Mixed models with a respondent intercept and role-by-space terms", "Fig.~4a, b; Tables~S6, S15, S16"),
+  ov("", "Noise ratings of four staff spaces by occupation", H_S,
+     paste0(sum(large$group == "HCW" & large$occupation == 1), " physicians, ", sum(large$group == "HCW" & large$occupation == 2), " nurses"),
+     "Mixed model with occupation-by-space terms", "Fig.~4c; Table~S17"),
+  ov("", "Source annoyance and the rating of each space", "As for the within-role samples", paste0(nS(large), " staff, ", nC(large), " caregivers"),
+     "Mixed models with source-by-space terms, fitted within each role", "Table~3; Table~S18"),
+  ov("", "Average level and fluctuation of the measured zones", "Chaoyang", { stopifnot(n_distinct(acoustic$zone) == 11); paste0(nrow(acoustic), " paired recordings in eleven zones") },
+     "Zone summaries at a common one-minute duration; ranks and Spearman correlations", "Fig.~5a; Tables~S4, S19--S21"),
+  ov("", "Noise ratings compared with the measured values", "Chaoyang", paste0(nS(chao), " staff, ", nC(chao), " caregivers"),
+     "Descriptive comparison of group mean ratings with zone summaries", "Fig.~5b, c; Table~S22"),
+  mid,
+  ov("RQ3", "Perceived noise, lounge noise and seven staff responses", H_S, paste0(nS(large), " staff"),
+     "Linear models adjusted for hospital, gender, occupation and tenure; ordinal models", "Fig.~6; Tables~S23--S28"),
+  ov("", "Encounter history and occupational characteristics", paste0("Caregivers: ", H_M, ". Staff: ", H_S), paste0(nC(large), " caregivers, ", nS(large), " staff"),
+     "Linear models adjusted for hospital and gender", "Table~4; Table~S29"))
+frag(t2, row("", "Analysis", "Hospitals", "Respondents or recordings", "Statistical approach", "Displays"),
+     ">{\\raggedright\\arraybackslash}p{0.7cm}>{\\raggedright\\arraybackslash}p{4.0cm}>{\\raggedright\\arraybackslash}p{3.0cm}>{\\raggedright\\arraybackslash}p{3.0cm}>{\\raggedright\\arraybackslash}p{4.6cm}>{\\raggedright\\arraybackslash}p{2.3cm}",
+     "tab2_analysis_overview.tex")
+
+# =============================================================================
+# Table 3 (main) — source-category by space associations (A14 primary model)
 # =============================================================================
 fz <- OUTC("analysis_14_source_space_mapping", "family_zone_slopes.csv")
 fi <- OUTC("analysis_14_source_space_mapping", "family_zone_interactions.csv")
@@ -72,42 +120,42 @@ jt <- OUTC("analysis_14_source_space_mapping", "joint_interaction_tests.csv")
 stopifnot(nrow(fz) == 24, nrow(fi) == 8)
 t2 <- unlist(lapply(c("Caregiver", "HCW"), function(g) c(
   sub_head(paste0(ROLE_TEX[g], " (", jt$n_respondents[jt$group == g], " respondents, ", jt$n_ratings[jt$group == g],
-                  " ratings; joint likelihood-ratio $\\chi^2$ = ", fnum(jt$chisq[jt$group == g], 1), ", 8 d.f., $p$ = ",
-                  fp(jt$p[jt$group == g]), ")"), 7),
+                  " ratings; joint likelihood-ratio $\\chi^2$ = ", fnum(jt$chisq[jt$group == g], 1), ", 8 d.f., ",
+                  fpeq(jt$p[jt$group == g]), ")"), 7),
   sapply(names(FAM_LAB), function(f) {
     s <- fz[fz$group == g & fz$family == f, ]; i <- fi[fi$group == g & fi$family == f, ]
     rr(paste0("\\quad ", FAM_LAB[f]),
        sapply(ZONE3, function(z) eci(s$estimate[s$zone == z], s$low[s$zone == z], s$high[s$zone == z])),
        fnum(i$F, 2), fp(i$p), fp(i$q))
   }))))
-frag(t2, row("Source family", "Waiting area", "Consultation room", "Infusion area", "$F$", "$p$", "$q$"),
-     "lcccccc", "tab2_source_space.tex",
-     extra_head = "& \\multicolumn{3}{c}{Change in the space's rating per point of family annoyance (95\\% CI)} & \\multicolumn{3}{c}{Family $\\times$ space} \\\\ \\cmidrule(lr){2-4}\\cmidrule(lr){5-7}")
+frag(t2, row("Source category", "Waiting area", "Consultation room", "Infusion area", "$F$", "$p$", "$q$"),
+     "lcccccc", "tab3_source_space.tex",
+     extra_head = "& \\multicolumn{3}{c}{Change in the space's rating per point of category annoyance (95\\% CI)} & \\multicolumn{3}{c}{Category $\\times$ space} \\\\ \\cmidrule(lr){2-4}\\cmidrule(lr){5-7}")
 
 # =============================================================================
-# Table 3 (main) — encounter and occupational screen (A08, ten tests)
+# Table 4 (main) — encounter and occupational screen (A08, ten tests)
 # =============================================================================
 e8 <- OUTC("analysis_08_encounter_demographics", "encounter_demographic_slopes.csv")
-TERM_TEX <- c(age = "Age category (per step)", length_of_stay = "Time in hospital (per step)",
-              return_visit = "Repeat visit (vs first visit)", occupation2 = "Nurse (vs physician)", tenure = "Tenure category (per step)")
+TERM_TEX <- c(age = "Age category (per step)", length_of_stay = "Stay (per step)",
+              return_visit = "Repeat visit (vs first day)", occupation2 = "Nurse (vs physician)", tenure = "Tenure category (per step)")
 stopifnot(nrow(e8) == 10)
 t3 <- unlist(lapply(c("Caregiver", "HCW"), function(g) c(
   sub_head(paste0(ROLE_TEX[g], " (", unique(e8$n[e8$group == g]), " respondents)"), 5),
   sapply(which(e8$group == g), function(i) rr(paste0("\\quad ", OUT_TEX[e8$outcome[i]]), TERM_TEX[e8$term[i]],
                                               fnum(e8$estimate[i], 2), fci(e8$low[i], e8$high[i]), fp(e8$q[i]))))))
-frag(t3, row("Outcome", "Term", "Estimate", "95\\% CI", "$q$"), "llccc", "tab3_encounter.tex")
+frag(t3, row("Outcome", "Term", "Estimate", "95\\% CI", "$q$"), "llccc", "tab4_encounter.tex")
 
 # =============================================================================
 # SI fragments (named by content; numbered in the SI tex in citation order)
 # =============================================================================
-# --- Methods: the ten sources, their families and the harmonised scales
+# --- Methods: the ten sources, their categories and the harmonised scales
 sal <- OUTC("analysis_05_salience_prediction", "salience_annoyance.csv")
 rm_ <- OUTC("analysis_02_role_source_profiles", "role_means.csv")
 rows <- sapply(1:10, function(i) rr(i, SRC_TEX[i], FAM_OF[i],
   fnum(sal$frequency_mean[sal$source == SRC_ORDER[i]], 2),
   fnum(rm_[[paste0("SA_", i, "_harmonised_mean")]][rm_$group == "HCW"], 2),
   fnum(rm_[[paste0("SA_", i, "_harmonised_mean")]][rm_$group == "Caregiver"], 2)))
-frag(rows, row("No.", "Sound source", "Family", "\\makecell{Staff\\\\frequency (1--5)}", "\\makecell{Staff\\\\annoyance (1--11)}", "\\makecell{Caregiver\\\\annoyance (1--11)}"),
+frag(rows, row("No.", "Sound source", "Category", "\\makecell{Staff\\\\frequency (1--5)}", "\\makecell{Staff\\\\annoyance (1--11)}", "\\makecell{Caregiver\\\\annoyance (1--11)}"),
      "lllccc", "si_sources.tex")
 
 # --- administered wording of the questionnaire items (second version; rows for a longtable in the SI)
@@ -192,20 +240,20 @@ rows <- sapply(SRC_ORDER, function(s) { a <- relc[relc$source == s, ]; b <- rank
      eci(c1$estimate, c1$low, c1$high), eci(c2$estimate, c2$low, c2$high), fnum(w$estimate, 2), fp(w$q)) })
 frag(rows, row("Source", "Estimate (95\\% CI)", "$q$", "Estimate (95\\% CI)", "$q$", "Chaoyang", "Linyi TCM", "Estimate", "$q$"),
      "lcccccccc", "si_relative_contrasts.tex",
-     extra_head = "& \\multicolumn{2}{c}{Centred rating} & \\multicolumn{2}{c}{Within-person rank} & \\multicolumn{2}{c}{Centred, by hospital (95\\% CI)} & \\multicolumn{2}{c}{Role $\\times$ hospital} \\\\ \\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}\\cmidrule(lr){8-9}")
+     extra_head = "& \\multicolumn{2}{c}{Relative rating} & \\multicolumn{2}{c}{Within-person rank} & \\multicolumn{2}{c}{Relative rating, by hospital (95\\% CI)} & \\multicolumn{2}{c}{Role $\\times$ hospital} \\\\ \\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}\\cmidrule(lr){8-9}")
 
 # --- A11 whole-profile permutation tests and role-classification information
 wp <- OUTC("analysis_11_relative_source_priorities", "whole_profile_permutation.csv")
 wh <- OUTC("analysis_11_relative_source_priorities", "within_hospital_profile_tests.csv")
 cl <- OUTC("analysis_11_relative_source_priorities", "role_classification_performance.csv")
 lo <- OUTC("analysis_11_relative_source_priorities", "leave_hospital_out_classification.csv")
-MOD_TEX <- c(Hospital_gender = "Hospital and gender", Plus_mean_annoyance = "+ mean source annoyance", Plus_relative_profile = "+ relative profile",
-             Mean_and_gender = "Mean annoyance and gender", Relative_profile = "+ relative profile")
-rows <- c(sub_head("Whole-profile permutation tests (1,000 permutations within hospital $\\times$ gender strata)", 5),
-          rr("\\quad Centred ratings, matched sample", wp$n[1], fnum(wp$pseudo_F[1], 2), fp(wp$p_permutation[1]), fnum(wp$role_partial_R2[1], 3)),
-          rr("\\quad Within-person ranks, matched sample", wp$n[2], fnum(wp$pseudo_F[2], 2), fp(wp$p_permutation[2]), fnum(wp$role_partial_R2[2], 3)),
-          rr("\\quad Centred ratings, Chaoyang (Holm $p$)", wh$n[1], fnum(wh$pseudo_F[1], 2), fp(wh$p_holm[1]), "--"),
-          rr("\\quad Centred ratings, Linyi TCM (Holm $p$)", wh$n[2], fnum(wh$pseudo_F[2], 2), fp(wh$p_holm[2]), "--"),
+MOD_TEX <- c(Hospital_gender = "Hospital and gender", Plus_mean_annoyance = "+ mean source annoyance", Plus_relative_profile = "+ ten relative ratings",
+             Mean_and_gender = "Mean annoyance and gender", Relative_profile = "+ ten relative ratings")
+rows <- c(sub_head("Permutation tests of the ten ratings together (1,000 permutations within hospital $\\times$ gender strata)", 5),
+          rr("\\quad Relative ratings, matched sample", wp$n[1], fnum(wp$pseudo_F[1], 2), fpperm(wp$p_permutation[1]), fnum(wp$role_partial_R2[1], 3)),
+          rr("\\quad Within-person ranks, matched sample", wp$n[2], fnum(wp$pseudo_F[2], 2), fpperm(wp$p_permutation[2]), fnum(wp$role_partial_R2[2], 3)),
+          rr("\\quad Relative ratings, Chaoyang (Holm $p$)", wh$n[1], fnum(wh$pseudo_F[1], 2), fp(wh$p_holm[1]), "--"),
+          rr("\\quad Relative ratings, Linyi TCM (Holm $p$)", wh$n[2], fnum(wh$pseudo_F[2], 2), fp(wh$p_holm[2]), "--"),
           mid, sub_head("Nested cross-validated role classification (AUC, balanced accuracy, Brier score)", 5),
           sapply(seq_len(nrow(cl)), function(i) rr(paste0("\\quad ", MOD_TEX[cl$model[i]]), 182, fnum(cl$AUC[i], 3), fnum(cl$balanced_accuracy[i], 3), fnum(cl$Brier[i], 3))),
           mid, sub_head("Leave-one-hospital-out classification (AUC, balanced accuracy, Brier score)", 5),
@@ -224,7 +272,7 @@ rows <- unlist(lapply(c("Caregiver", "HCW"), function(g) lapply(c("PNL_common", 
 frag(rows, row("Source", "Estimate (95\\% CI)", "$q$", "Estimate (95\\% CI)", "$q$"), "lcccc", "si_source_slopes.tex",
      extra_head = "& \\multicolumn{2}{c}{One source at a time (40 tests)} & \\multicolumn{2}{c}{All ten sources together (40 tests)} \\\\ \\cmidrule(lr){2-3}\\cmidrule(lr){4-5}")
 
-# --- A15 family shares (including the frequency x annoyance feature) and single-source shares
+# --- A15 category shares (including the frequency x annoyance feature) and single-source shares
 fam <- OUTC("analysis_15_source_relative_importance", "family_lmg_shares.csv")
 src <- OUTC("analysis_15_source_relative_importance", "source_lmg_shares.csv")
 BLK_TEX <- c(annoyance = "annoyance ratings", frequency_x_annoyance = "frequency $\\times$ annoyance products")
@@ -232,7 +280,7 @@ rows <- unlist(lapply(unique(paste(fam$group, fam$outcome, fam$block)), function
   d <- fam[fam$group == p[1] & fam$outcome == p[2] & fam$block == p[3], ]
   c(sub_head(paste0(ROLE_TEX[p[1]], ", ", tolower(OUT_TEX[p[2]]), ", ", BLK_TEX[p[3]], " ($n$ = ", d$n[1], "; source block $R^2$ = ", fnum(d$block_R2[1], 3), ", full model $R^2$ = ", fnum(d$full_R2[1], 3), ")"), 5),
     sapply(seq_len(nrow(d)), function(i) rr(paste0("\\quad ", d$label[i]), fnum(100 * d$share[i], 1), fci(100 * d$low[i], 100 * d$high[i], 1), fnum(d$p_rank_first[i], 3), fnum(d$lmg[i], 3)))) }))
-frag(rows, row("Source family", "Share (\\%)", "95\\% interval", "P(ranks first)", "LMG $R^2$"), "lcccc", "si_family_lmg.tex")
+frag(rows, row("Source category", "Share (\\%)", "95\\% interval", "P(ranks first)", "LMG $R^2$"), "lcccc", "si_family_lmg.tex")
 rows <- unlist(lapply(unique(paste(src$group, src$outcome, src$block)), function(k) { p <- strsplit(k, " ")[[1]]
   d <- src[src$group == p[1] & src$outcome == p[2] & src$block == p[3], ]
   c(sub_head(paste0(ROLE_TEX[p[1]], ", ", tolower(OUT_TEX[p[2]]), ", ", BLK_TEX[p[3]], " ($n$ = ", d$n[1], ")"), 5),
@@ -242,7 +290,7 @@ frag(rows, row("Source", "Share (\\%)", "95\\% interval", "P(ranks first)", "LMG
 # --- A05 nested cross-validation and A15 leave-one-hospital-out prediction
 pp <- OUTC("analysis_05_salience_prediction", "prediction_performance.csv")
 lh <- OUTC("analysis_15_source_relative_importance", "leave_hospital_out_prediction.csv")
-PM_TEX <- c(Baseline = "Hospital and demographics only", Source_annoyance = "+ ten source-annoyance ratings", Source_families = "+ four family means",
+PM_TEX <- c(Baseline = "Hospital and demographics only", Source_annoyance = "+ ten source-annoyance ratings", Source_families = "+ four category means",
             Source_frequency = "+ ten source-frequency ratings", Frequency_and_annoyance = "+ frequency and annoyance (20 terms)", Frequency_x_annoyance = "+ ten frequency $\\times$ annoyance products")
 rows <- c(unlist(lapply(c("Caregiver", "HCW"), function(g) lapply(c("PNL_common", "SEA"), function(o) { d <- pp[pp$group == g & pp$outcome == o, ]
   c(sub_head(paste0("Nested cross-validation: ", ROLE_TEX[g], ", ", tolower(OUT_TEX[o]), " (", d$predictions[1], " held-out predictions)"), 6),
@@ -256,8 +304,8 @@ frag(rows, row("Model or held-out hospital", "RMSE", "MAE", "CV $R^2$", "Improve
 ro <- OUTC("analysis_16_staff_occupation_and_lounge", "relative_source_occupation_contrasts.csv")
 op <- OUTC("analysis_16_staff_occupation_and_lounge", "occupation_profile_permutation.csv")
 rows <- c(sapply(seq_len(nrow(ro)), function(i) rr(src_by_label(ro$source[i]), eci(ro$estimate[i], ro$low[i], ro$high[i]), fp(ro$p[i]), fp(ro$q[i]))),
-          mid, sub_head(paste0("Whole-profile permutation ($n$ = ", op$n, "; ", op$physicians, " physicians, ", op$nurses, " nurses): pseudo-$F$ = ", fnum(op$pseudo_F, 2), ", $p$ = ", fp(op$p_permutation), ", partial $R^2$ = ", fnum(op$occupation_partial_R2, 3)), 4))
-frag(rows, row("Source (centred rating)", "Nurse $-$ physician (95\\% CI)", "$p$", "$q$"), "lccc", "si_occupation_sources.tex")
+          mid, sub_head(paste0("Joint permutation test ($n$ = ", op$n, "; ", op$physicians, " physicians, ", op$nurses, " nurses): pseudo-$F$ = ", fnum(op$pseudo_F, 2), ", $p$ = ", fp(op$p_permutation), ", partial $R^2$ = ", fnum(op$occupation_partial_R2, 3)), 4))
+frag(rows, row("Source (relative rating)", "Nurse $-$ physician (95\\% CI)", "$p$", "$q$"), "lccc", "si_occupation_sources.tex")
 
 # --- A03 zone model: omnibus, estimates, Holm pairs
 zo <- OUTC("analysis_03_zone_pattern", "zone_omnibus.csv"); ze <- OUTC("analysis_03_zone_pattern", "zone_estimates.csv")
@@ -307,16 +355,22 @@ rows <- unlist(lapply(c("Caregiver", "HCW"), function(g) c(sub_head(ROLE_TEX[g],
 frag(rows, row("Source", "Waiting area", "Consultation room", "Infusion area", "$F$", "$p$", "$q$"), "lcccccc", "si_source_zone.tex",
      extra_head = "& \\multicolumn{3}{c}{Change in the space's rating per annoyance point (95\\% CI)} & \\multicolumn{3}{c}{Source $\\times$ space (20 tests)} \\\\ \\cmidrule(lr){2-4}\\cmidrule(lr){5-7}")
 
-# --- A09 acoustic descriptors by zone (mean and SD over eight recordings; LAeq energy mean)
-zap <- OUTC("analysis_09_acoustic_structure", "zone_acoustic_profiles.csv")
+# --- A20 acoustic descriptors by zone at the recorded segment length (mean and SD over eight
+#     recordings; LAeq energy mean), with segment length and measurement days; values checked against A09
+zap <- OUTC("analysis_20_revision_window_duration", "s4_original_duration_zones.csv")
+zap09 <- OUTC("analysis_09_acoustic_structure", "zone_acoustic_profiles.csv")
+stopifnot(nrow(zap) == 11, all(zap$recordings == 8), setequal(zap$zone, zap09$zone),
+          max(abs(zap$LAeq_energy - zap09$LAeq_energy[match(zap$zone, zap09$zone)])) < 1e-9,
+          max(abs(zap$L5_L95_mean_ears_mean - zap09$L5_L95_mean_ears_mean[match(zap$zone, zap09$zone)])) < 1e-9,
+          max(abs(zap$F_mean_ears_sd - zap09$F_mean_ears_sd[match(zap$zone, zap09$zone)])) < 1e-9,
+          all(zap$segment_minutes %in% c(1, 10)), sum(zap$segment_minutes == 10) == 5)
 ms <- function(m, s, d = 1) paste0(fnum(m, d), " (", fnum(s, d), ")")
-seg <- sapply(zap$zone, function(z) { d <- unique(na.omit(acoustic$duration_seconds[acoustic$zone == z])); if (length(d) == 0) "--" else paste(d / 60, collapse = "/") })
 rows <- sapply(seq_len(nrow(zap)), function(i) { r <- zap[i, ]
-  rr(ZONE11_SHORT[r$zone], seg[i], fnum(r$LAeq_energy, 1), ms(r$LAeq_mean_ears_mean, r$LAeq_mean_ears_sd), ms(r$L5_mean_ears_mean, r$L5_mean_ears_sd), ms(r$L95_mean_ears_mean, r$L95_mean_ears_sd), ms(r$L5_L95_mean_ears_mean, r$L5_L95_mean_ears_sd),
+  rr(ZONE11_SHORT[r$zone], r$segment_minutes, r$days, fnum(r$LAeq_energy, 1), ms(r$LAeq_mean_ears_mean, r$LAeq_mean_ears_sd), ms(r$L5_mean_ears_mean, r$L5_mean_ears_sd), ms(r$L95_mean_ears_mean, r$L95_mean_ears_sd), ms(r$L5_L95_mean_ears_mean, r$L5_L95_mean_ears_sd),
      ms(r$N_mean_ears_mean, r$N_mean_ears_sd), ms(r$N5_mean_ears_mean, r$N5_mean_ears_sd), ms(r$N95_mean_ears_mean, r$N95_mean_ears_sd),
      ms(r$S_mean_ears_mean, r$S_mean_ears_sd, 2), ms(r$S5_mean_ears_mean, r$S5_mean_ears_sd, 2), ms(r$S95_mean_ears_mean, r$S95_mean_ears_sd, 2), ms(r$R_mean_ears_mean, r$R_mean_ears_sd, 2), ms(r$F_mean_ears_mean, r$F_mean_ears_sd, 2)) })
-frag(rows, row("Zone", "Segment (min)", "$L_{\\mathrm{Aeq}}$ energy", "$L_{\\mathrm{Aeq}}$", "$L_{\\mathrm{A5}}$", "$L_{\\mathrm{A95}}$", "$L_{\\mathrm{A5}}-L_{\\mathrm{A95}}$", "$N$", "$N_5$", "$N_{95}$", "$S$", "$S_5$", "$S_{95}$", "$R$", "$F$"),
-     "lcccccccccccccc", "si_acoustic_zones.tex")
+frag(rows, row("Zone", "\\makecell{Segment\\\\(min)}", "Days", "\\makecell{$L_{\\mathrm{Aeq}}$\\\\energy}", "$L_{\\mathrm{Aeq}}$", "$L_{\\mathrm{A5}}$", "$L_{\\mathrm{A95}}$", "$L_{\\mathrm{A5}}-L_{\\mathrm{A95}}$", "$N$", "$N_5$", "$N_{95}$", "$S$", "$S_5$", "$S_{95}$", "$R$", "$F$"),
+     "lccccccccccccccc", "si_acoustic_zones.tex")
 
 # --- A09 ear agreement
 ea <- OUTC("analysis_09_acoustic_structure", "ear_agreement.csv")
@@ -324,14 +378,26 @@ EAR_TEX <- c(LAeq = "$L_{\\mathrm{Aeq}}$", L5 = "$L_{\\mathrm{A5}}$", L95 = "$L_
 rows <- sapply(seq_len(nrow(ea)), function(i) rr(EAR_TEX[ea$metric[i]], ea$pairs[i], fnum(ea$mean_L_minus_R[i], 3), fnum(ea$mean_abs_difference[i], 3), fnum(ea$max_abs_difference[i], 2), fnum(ea$rho[i], 3), fnum(ea$ICC_absolute_agreement[i], 3)))
 frag(rows, row("Descriptor", "Pairs", "\\makecell{Mean\\\\left $-$ right}", "\\makecell{Mean\\\\$|$difference$|$}", "\\makecell{Max\\\\$|$difference$|$}", "\\makecell{Spearman\\\\$\\rho$}", "\\makecell{ICC (absolute\\\\agreement)}"), "lcccccc", "si_ear_agreement.tex")
 
-# --- A13 rank stability across twelve variants
-rsb <- OUTC("analysis_13_spatial_priority_profiles", "priority_rank_stability.csv"); rag <- OUTC("analysis_13_spatial_priority_profiles", "priority_rank_agreement.csv")
-zpp <- OUTC("analysis_13_spatial_priority_profiles", "zone_priority_profiles.csv")
-rows <- c(sapply(seq_len(nrow(rsb)), function(i) { z <- zpp[zpp$zone == rsb$zone[i], ]
-  rr(ZONE11_SHORT[rsb$zone[i]], z$level_rank, z$fluctuation_rank, z$rank_shift, paste0(rsb$level_rank_min[i], "--", rsb$level_rank_max[i]), paste0(rsb$fluctuation_rank_min[i], "--", rsb$fluctuation_rank_max[i]), paste0(rsb$frontier_count[i], " / 12")) }),
-  mid, sub_head(paste0("Level vs fluctuation rank, Spearman $\\rho$: primary ", fnum(rag$level_fluctuation_rank_rho[rag$variant == "primary"], 2), "; range ", fnum(min(rag$level_fluctuation_rank_rho), 2), " to ", fnum(max(rag$level_fluctuation_rank_rho), 2)), 7),
-  sub_head(paste0("Level vs background rank, Spearman $\\rho$: primary ", fnum(rag$level_background_rho[rag$variant == "primary"], 2), "; range ", fnum(min(rag$level_background_rho), 2), " to ", fnum(max(rag$level_background_rho), 2)), 7))
-frag(rows, row("Zone", "Level rank", "Fluctuation rank", "Shift", "Level rank range", "Fluctuation rank range", "Frontier"), "lcccccc", "si_rank_stability.tex")
+# --- A20 level and fluctuation at a common one-minute duration, with ranks across twelve variants
+cw <- OUTC("analysis_20_revision_window_duration", "s19_common_window_zones.csv")
+rcw <- OUTC("analysis_20_revision_window_duration", "rank_correlations.csv")
+zs <- OUTC("analysis_20_revision_window_duration", "zone_sensitivity.csv")
+STD12 <- c("primary", "left", "right", "medians", paste0("omit_position_", 1:8))
+stopifnot(nrow(cw) == 11, all(cw$variants == 12), sum(cw$window_count) == 448, all(STD12 %in% rcw$variant))
+r12 <- rcw[rcw$variant %in% STD12, ]
+rng <- function(a, b) ifelse(a == b, as.character(a), paste0(a, "--", b))
+sgn <- function(x) sub("^-", "$-$", as.character(x))
+rows <- c(sapply(seq_len(nrow(cw)), function(i) { r <- cw[i, ]
+  rr(ZONE11_SHORT[r$zone], r$window_count, fnum(r$LAeq, 1), fnum(r$L95, 1), fnum(r$fluctuation, 1), r$level_rank, r$fluctuation_rank, sgn(r$shift),
+     rng(r$level_rank_min, r$level_rank_max), rng(r$fluctuation_rank_min, r$fluctuation_rank_max), paste0(r$frontier_count, " / 12")) }),
+  mid, sub_head(paste0("Average level against fluctuation, Spearman $\\rho$: primary ", fnum(r12$level_fluctuation_rho[r12$variant == "primary"], 2), "; range ", fnum(min(r12$level_fluctuation_rho), 2), " to ", fnum(max(r12$level_fluctuation_rho), 2)), 11),
+  sub_head(paste0("Average level against background level, Spearman $\\rho$: primary ", fnum(r12$level_background_rho[r12$variant == "primary"], 2), "; range ", fnum(min(r12$level_background_rho), 2), " to ", fnum(max(r12$level_background_rho), 2)), 11),
+  { b <- zs[zs$variant == "omit_blood_rec3" & zs$zone == "Blood Collection Room", ]; f <- zs[zs$variant == "full_windows_only", ]; o <- zs[zs$variant == "omit_two_rooms", ]
+    stopifnot(o$fluctuation_rank[o$zone == "Shared Consultation Room"] == 1,
+              all(f$level_rank[match(cw$zone, f$zone)] == cw$level_rank), all(f$fluctuation_rank[match(cw$zone, f$zone)] == cw$fluctuation_rank))
+    sub_head(paste0("Blood collection room with one recording omitted (Supplementary Methods): ", fnum(b$LAeq, 1), " dB(A), fluctuation ", fnum(b$fluctuation, 1), " dB (rank ", b$fluctuation_rank, ")"), 11) })
+frag(rows, row("Zone", "Windows", "\\makecell{Average\\\\level\\\\(dB(A))}", "\\makecell{Background\\\\level\\\\(dB(A))}", "\\makecell{Fluctuation\\\\(dB)}", "\\makecell{Level\\\\rank}", "\\makecell{Fluctuation\\\\rank}", "Shift",
+               "\\makecell{Level rank\\\\range}", "\\makecell{Fluctuation\\\\rank range}", "Frontier"), "lcccccccccc", "si_common_window.tex")
 
 # --- A09/A10 acoustic PCA
 pl <- OUTC("analysis_09_acoustic_structure", "zone_PCA_loadings.csv"); pv <- OUTC("analysis_09_acoustic_structure", "zone_PCA_variance.csv"); pc <- OUTC("analysis_10_coverage_robustness", "PCA_coverage.csv")
@@ -361,7 +427,12 @@ rows <- c(sub_head("Mean rating (bootstrap 95\\% CI) and share rating the space 
             rr(paste0("\\quad ", ROLE_TEX[po$group[i]], ": infusion above waiting"), "", fnum(100 * po$infusion_above_waiting[i], 1), ""),
             rr(paste0("\\quad ", ROLE_TEX[po$group[i]], ": waiting above consultation"), "", fnum(100 * po$waiting_above_consultation[i], 1), ""),
             rr(paste0("\\quad ", ROLE_TEX[po$group[i]], ": infusion above consultation"), "", fnum(100 * po$infusion_above_consultation[i], 1), "")))))
-frag(rows, row("Role and space", "Mean (95\\% CI) or $n$", "Share $\\geq$8 (\\%) or share", "Rank"), "lccc", "si_perceived_measured.tex")
+ms22 <- OUTC("analysis_20_revision_window_duration", "s22_rated_spaces.csv") %>% filter(group == "HCW")
+stopifnot(nrow(ms22) == 3, setequal(ms22$zone, ZONE3))
+rows <- c(rows, mid, sub_head("Measured average level, dB(A), and one-minute fluctuation, dB, of the rated spaces", 4),
+          sapply(ZONE3, function(z) { r <- ms22[ms22$zone == z, ]
+            rr(paste0("\\quad ", ZONE_TEX[z], " (", r$recordings, " recordings)"), fnum(r$LAeq, 1), fnum(r$fluctuation, 1), "") }))
+frag(rows, row("Role and space", "Mean (95\\% CI), $n$ or level", "Share $\\geq$8 (\\%), share or fluctuation", "Rank"), "lccc", "si_perceived_measured.tex")
 
 # --- A06/A10 staff responses under further adjustment (q for every set: A06 saved p only for the two intermediate sets)
 s6 <- OUTC("analysis_06_noise_impacts", "PNL_impact_slopes.csv"); s6a <- OUTC("analysis_06_noise_impacts", "PNL_with_source_annoyance.csv")
@@ -383,7 +454,7 @@ sp <- OUTC("analysis_12_communication_specificity", "response_specificity_slopes
 CON_TEX <- c(communication_specific = "Communication minus the other five impacts", task_interference_specific = "Communication and attention minus stress, fatigue, vocal strain and headache")
 PRED_TEX <- c(PNL_common = "Perceived noise", SA_human = "Human-voice annoyance", SA_media = "Media-playback annoyance", SA_operations = "Operational-sound annoyance", SA_outdoor = "Outdoor annoyance")
 rows <- c(unlist(lapply(names(CON_TEX), function(o) c(sub_head(CON_TEX[o], 4), sapply(which(sp$outcome == o), function(i) rr(paste0("\\quad ", PRED_TEX[sp$predictor[i]]), eci(sp$estimate[i], sp$low[i], sp$high[i]), fp(sp$p[i]), fp(sp$q[i])))))),
-          mid, sub_head("Perceived noise with all four source families also in the model", 4),
+          mid, sub_head("Perceived noise with all four source categories also in the model", 4),
           sapply(seq_len(nrow(sf)), function(i) rr(paste0("\\quad ", c(communication_specific = "Communication-specific contrast", task_interference_specific = "Task-interference contrast")[sf$outcome[i]]), eci(sf$estimate[i], sf$low[i], sf$high[i]), fp(sf$p[i]), "--")))
 frag(rows, row("Contrast and predictor", "Estimate (95\\% CI)", "$p$", "$q$"), "lccc", "si_specificity.tex")
 
@@ -413,13 +484,13 @@ rv <- rv[!(rv$specification == "with_PNL" & rv$outcome == "PNL_common"), ]   # t
 spec_tex <- function(sp, out) if (out == "PNL_common" && sp == "with_sources_and_PNL") "+ mean source annoyance" else SPEC_TEX[[sp]]
 rows <- c(sub_head("All ten screen terms with version-aware noise sensitivity added", 4),
           sapply(seq_len(nrow(en)), function(i) rr(paste0("\\quad ", ROLE_TEX[en$group[i]], ", ", tolower(OUT_TEX[en$outcome[i]]), ": ", TERM_TEX[en$term[i]]), eci(en$estimate[i], en$low[i], en$high[i]), fp(en$p[i]), "")),
-          mid, sub_head("Repeat visit (vs first visit) under alternative specifications, caregivers ($n$ = 121)", 4),
+          mid, sub_head("Repeat visit (vs first day) under alternative specifications, caregivers ($n$ = 121)", 4),
           sapply(seq_len(nrow(rv)), function(i) rr(paste0("\\quad ", tolower(OUT_TEX[rv$outcome[i]]), ": ", spec_tex(rv$specification[i], rv$outcome[i])), eci(rv$estimate[i], rv$low[i], rv$high[i]), fp(rv$p[i]), fnum(rv$r2[i], 3))))
 frag(rows, row("Model and term", "Estimate (95\\% CI)", "$p$", "$R^2$"), "lccc", "si_encounter_sensitivity.tex")
 
 # --- A10 reliability
 rl <- OUTC("analysis_10_coverage_robustness", "reliability_feature_coverage.csv")
-BLK2 <- c(SA_ten = "Ten source-annoyance ratings", PNL_three = "Three common space ratings", SS_ten = "Ten source-frequency ratings", Impacts_six = "Six staff impacts", NSen_five = "Five noise-sensitivity items")
+BLK2 <- c(SA_ten = "Ten source-annoyance ratings", PNL_three = "Three clinical-space ratings", SS_ten = "Ten source-frequency ratings", Impacts_six = "Six staff impacts", NSen_five = "Five noise-sensitivity items")
 rows <- sapply(seq_len(nrow(rl)), function(i) rr(paste0(sub(" verified subset", "", ROLE_TEX[sub(" verified subset", "", rl$group[i])]), ": ", BLK2[rl$block[i]]), rl$n[i], rl$items[i], fnum(rl$alpha[i], 2), fnum(100 * rl$first_PC_fraction[i], 1), rl$components_eigenvalue_gt1[i]))
 frag(rows, row("Role and block", "$n$", "Items", "Cronbach's $\\alpha$", "\\makecell{First\\\\component (\\%)}", "\\makecell{Eigenvalues\\\\$>$1}"), "lccccc", "si_reliability.tex")
 
